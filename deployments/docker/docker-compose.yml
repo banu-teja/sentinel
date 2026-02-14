@@ -1,0 +1,128 @@
+services:
+  # ──────────────────────────────────────────────────────────
+  # Nginx gRPC Load Balancer
+  # ──────────────────────────────────────────────────────────
+  nginx:
+    build:
+      context: ./nginx
+    ports:
+      - "50051:50051"
+    depends_on:
+      sentinel-1:
+        condition: service_started
+      sentinel-2:
+        condition: service_started
+      sentinel-3:
+        condition: service_started
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # Sentinel Node 1
+  # ──────────────────────────────────────────────────────────
+  sentinel-1:
+    build:
+      context: ../../
+      dockerfile: deployments/docker/Dockerfile
+    ports:
+      - "9101:9090"     # Metrics (unique port per node)
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      - SENTINEL_REDIS_ADDR=redis:6379
+      - SENTINEL_SERVER_METRICS_PORT=9090
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # Sentinel Node 2
+  # ──────────────────────────────────────────────────────────
+  sentinel-2:
+    build:
+      context: ../../
+      dockerfile: deployments/docker/Dockerfile
+    ports:
+      - "9102:9090"
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      - SENTINEL_REDIS_ADDR=redis:6379
+      - SENTINEL_SERVER_METRICS_PORT=9090
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # Sentinel Node 3
+  # ──────────────────────────────────────────────────────────
+  sentinel-3:
+    build:
+      context: ../../
+      dockerfile: deployments/docker/Dockerfile
+    ports:
+      - "9103:9090"
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      - SENTINEL_REDIS_ADDR=redis:6379
+      - SENTINEL_SERVER_METRICS_PORT=9090
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # Redis (Shared State)
+  # ──────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"    # 6380 to avoid conflict with existing Redis
+    volumes:
+      - redis_data:/data
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # Prometheus (Scrapes ALL 3 Sentinel nodes)
+  # ──────────────────────────────────────────────────────────
+  prometheus:
+    build:
+      context: ./prometheus
+    ports:
+      - "9092:9090"    # 9092 to avoid conflict with existing Prometheus
+    volumes:
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=15d'
+    depends_on:
+      - sentinel-1
+      - sentinel-2
+      - sentinel-3
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # Grafana (Pre-configured dashboard)
+  # ──────────────────────────────────────────────────────────
+  grafana:
+    build:
+      context: ./grafana
+    ports:
+      - "4001:3000"    # 4001 to avoid conflict with existing Grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/dashboards/sentinel.json
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  prometheus_data:
+  grafana_data:

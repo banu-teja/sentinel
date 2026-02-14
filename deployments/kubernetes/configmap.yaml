@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sentinel-config
+  namespace: sentinel
+data:
+  sentinel.yaml: |
+    server:
+      port: 50051
+      metrics_port: 9090
+      graceful_shutdown_timeout: 30s
+      max_recv_msg_size: 4194304
+      max_concurrent_streams: 1000
+
+    redis:
+      pool_size: 100
+      min_idle_conns: 10
+      dial_timeout: 5s
+      read_timeout: 3s
+      write_timeout: 3s
+      max_retries: 3
+      tls_enabled: true
+
+    cache:
+      enabled: true
+      num_counters: 10000000
+      max_cost: 1073741824
+      blocked_key_ttl: 3s
+
+    metrics:
+      enabled: true
+      namespace: sentinel
+
+    tracing:
+      enabled: true
+      endpoint: "otel-collector.monitoring:4317"
+      service_name: sentinel
+      sample_rate: 0.1
+      insecure: true
+
+    policies:
+      - descriptor: "auth_service"
+        limit: 500
+        window: 60s
+        strategy: "sliding_window"
+      - descriptor: "global_ip"
+        limit: 10
+        window: 1s
+        strategy: "sliding_window"
+      - descriptor: "api_default"
+        limit: 1000
+        window: 60s
+        strategy: "sliding_window"
+      - descriptor: "payment_service"
+        limit: 100
+        window: 60s
+        strategy: "sliding_window"

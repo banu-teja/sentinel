@@ -1,0 +1,70 @@
+# Sentinel Configuration — Docker Compose
+# Uses Docker DNS names instead of localhost
+# ──────────────────────────────────────────────────────────────
+
+server:
+  port: 50051
+  metrics_port: 9090
+  graceful_shutdown_timeout: 30s
+  max_recv_msg_size: 4194304   # 4MB
+  max_concurrent_streams: 1000
+
+redis:
+  addr: "redis:6379"
+  password: ""
+  db: 0
+  pool_size: 100
+  min_idle_conns: 10
+  dial_timeout: 5s
+  read_timeout: 3s
+  write_timeout: 3s
+  max_retries: 3
+  tls_enabled: false
+
+cache:
+  enabled: true
+  num_counters: 10000000      # 10M — 10x expected unique keys
+  max_cost: 1073741824        # 1GB
+  blocked_key_ttl: 3s
+
+metrics:
+  enabled: true
+  namespace: "sentinel"
+
+tracing:
+  enabled: false
+  endpoint: "localhost:4317"
+  service_name: "sentinel"
+  sample_rate: 0.1
+  insecure: true
+
+# ──────────────────────────────────────────────────────────────
+# Rate Limit Policies
+# ──────────────────────────────────────────────────────────────
+policies:
+  - descriptor: "auth_service"
+    limit: 500
+    window: 60s               # 500 requests per minute
+    strategy: "sliding_window"
+
+  - descriptor: "global_ip"
+    limit: 10
+    window: 1s                # 10 requests per second
+    strategy: "sliding_window"
+
+  - descriptor: "api_default"
+    limit: 1000
+    window: 60s               # 1000 requests per minute
+    strategy: "sliding_window"
+
+  - descriptor: "payment_service"
+    limit: 100
+    window: 60s               # 100 requests per minute (strict)
+    strategy: "sliding_window"
+
+  - descriptor: "search_service"
+    limit: 50
+    window: 1s                # 50 requests per second
+    strategy: "sliding_window"
+# reload trigger 2
+# trigger reload 3

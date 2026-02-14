@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: 'sentinel-node-1'
+    static_configs:
+      - targets: ['sentinel-1:9090']
+        labels:
+          node: 'sentinel-1'
+    metrics_path: /metrics
+
+  - job_name: 'sentinel-node-2'
+    static_configs:
+      - targets: ['sentinel-2:9090']
+        labels:
+          node: 'sentinel-2'
+    metrics_path: /metrics
+
+  - job_name: 'sentinel-node-3'
+    static_configs:
+      - targets: ['sentinel-3:9090']
+        labels:
+          node: 'sentinel-3'
+    metrics_path: /metrics

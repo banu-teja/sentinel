@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package sentinel.ratelimit.v1;
+
+option go_package = "github.com/banu-teja/sentinel/gen/go/ratelimit/v1;ratelimitv1";
+
+import "google/protobuf/duration.proto";
+
+// RateLimitService provides distributed rate limiting decisions.
+service RateLimitService {
+  // ShouldAllow checks if a request should be allowed based on rate limit policies.
+  rpc ShouldAllow(ShouldAllowRequest) returns (ShouldAllowResponse);
+
+  // ShouldAllowBatch checks multiple rate limit keys in a single round-trip.
+  rpc ShouldAllowBatch(ShouldAllowBatchRequest) returns (ShouldAllowBatchResponse);
+}
+
+// ShouldAllowRequest represents a single rate limit check.
+message ShouldAllowRequest {
+  // key is the identifier to rate limit (e.g., IP address, user ID, API key).
+  string key = 1;
+
+  // descriptor identifies the resource being accessed (e.g., "/api/v1/payment", "login_service").
+  string descriptor = 2;
+
+  // tokens_requested is the cost of this request (default: 1).
+  // Heavy endpoints can consume more tokens per request.
+  int64 tokens_requested = 3;
+
+  // metadata contains optional additional context for rate limiting decisions.
+  map<string, string> metadata = 4;
+}
+
+// ShouldAllowResponse contains the rate limiting decision and quota information.
+message ShouldAllowResponse {
+  // allowed indicates whether the request should proceed.
+  bool allowed = 1;
+
+  // remaining_tokens is the number of tokens left in the current window.
+  int64 remaining_tokens = 2;
+
+  // reset_time_ms is the Unix timestamp (ms) when the quota refreshes.
+  int64 reset_time_ms = 3;
+
+  // retry_after is the duration to wait before retrying (only set when denied).
+  google.protobuf.Duration retry_after = 4;
+
+  // limit is the maximum tokens allowed in the window.
+  int64 limit = 5;
+
+  // decision_reason provides context for the decision.
+  DecisionReason decision_reason = 6;
+}
+
+// DecisionReason explains why a request was allowed or denied.
+enum DecisionReason {
+  DECISION_REASON_UNSPECIFIED = 0;
+  // WITHIN_QUOTA - Request is within the configured rate limit.
+  DECISION_REASON_WITHIN_QUOTA = 1;
+  // QUOTA_EXCEEDED - Request exceeds the configured rate limit.
+  DECISION_REASON_QUOTA_EXCEEDED = 2;
+  // CACHE_HIT_BLOCKED - Blocked via local cache (zero network I/O).
+  DECISION_REASON_CACHE_HIT_BLOCKED = 3;
+  // ERROR_FAIL_OPEN - Backend error, allowing traffic (fail-open policy).
+  DECISION_REASON_ERROR_FAIL_OPEN = 4;
+  // NO_POLICY - No rate limit policy found for the descriptor.
+  DECISION_REASON_NO_POLICY = 5;
+}
+
+// ShouldAllowBatchRequest allows checking multiple keys in one round-trip.
+message ShouldAllowBatchRequest {
+  repeated ShouldAllowRequest requests = 1;
+}
+
+// ShouldAllowBatchResponse contains decisions for each request in the batch.
+message ShouldAllowBatchResponse {
+  repeated ShouldAllowResponse responses = 1;
+}
