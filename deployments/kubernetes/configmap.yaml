@@ -32,7 +32,7 @@ data:
       namespace: sentinel
 
     tracing:
-      enabled: true
+      enabled: false
       endpoint: "otel-collector.monitoring:4317"
       service_name: sentinel
       sample_rate: 0.1

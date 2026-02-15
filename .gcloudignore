@@ -1,0 +1,6 @@
+
+.git
+.github
+deployments/terraform/.terraform
+bin/
+tmp/

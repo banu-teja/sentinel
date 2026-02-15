@@ -34,14 +34,7 @@ resource "google_container_cluster" "sentinel" {
     channel = "REGULAR"
   }
 
-  # Maintenance window (Sunday 2-6 AM UTC)
-  maintenance_policy {
-    recurring_window {
-      start_time = "2024-01-01T02:00:00Z"
-      end_time   = "2024-01-01T06:00:00Z"
-      recurrence = "FREQ=WEEKLY;BYDAY=SU"
-    }
-  }
+
 
   deletion_protection = false
 }

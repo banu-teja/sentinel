@@ -1,0 +1,435 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: sentinel
+data:
+  sentinel.json: |
+    {
+        "annotations": {
+            "list": []
+        },
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 1,
+        "id": null,
+        "links": [],
+        "panels": [
+            {
+                "title": "Rate Limit Decisions / sec",
+                "description": "Allowed vs Denied decisions per second across all nodes",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 0
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "fieldConfig": {
+                    "defaults": {
+                        "color": {
+                            "mode": "palette-classic"
+                        },
+                        "custom": {
+                            "fillOpacity": 20,
+                            "lineWidth": 2,
+                            "spanNulls": false
+                        }
+                    },
+                    "overrides": [
+                        {
+                            "matcher": {
+                                "id": "byRegexp",
+                                "options": ".*allowed.*"
+                            },
+                            "properties": [
+                                {
+                                    "id": "color",
+                                    "value": {
+                                        "fixedColor": "green",
+                                        "mode": "fixed"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "matcher": {
+                                "id": "byRegexp",
+                                "options": ".*denied.*"
+                            },
+                            "properties": [
+                                {
+                                    "id": "color",
+                                    "value": {
+                                        "fixedColor": "red",
+                                        "mode": "fixed"
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "targets": [
+                    {
+                        "expr": "sum(rate(sentinel_decisions_total{status=\"allowed\"}[30s]))",
+                        "legendFormat": "allowed/sec"
+                    },
+                    {
+                        "expr": "sum(rate(sentinel_decisions_total{status=\"denied\"}[30s]))",
+                        "legendFormat": "denied/sec"
+                    }
+                ]
+            },
+            {
+                "title": "Decisions by Node",
+                "description": "Per-node decision throughput",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 0
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "fieldConfig": {
+                    "defaults": {
+                        "custom": {
+                            "fillOpacity": 10,
+                            "lineWidth": 2
+                        }
+                    }
+                },
+                "targets": [
+                    {
+                        "expr": "sum by (instance) (rate(sentinel_decisions_total[30s]))",
+                        "legendFormat": "{{instance}}"
+                    }
+                ]
+            },
+            {
+                "title": "Decision Latency (p50 / p95 / p99)",
+                "description": "End-to-end rate limit check latency",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 8
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "s",
+                        "custom": {
+                            "fillOpacity": 5,
+                            "lineWidth": 2
+                        }
+                    }
+                },
+                "targets": [
+                    {
+                        "expr": "histogram_quantile(0.50, sum(rate(sentinel_decision_latency_seconds_bucket[30s])) by (le))",
+                        "legendFormat": "p50"
+                    },
+                    {
+                        "expr": "histogram_quantile(0.95, sum(rate(sentinel_decision_latency_seconds_bucket[30s])) by (le))",
+                        "legendFormat": "p95"
+                    },
+                    {
+                        "expr": "histogram_quantile(0.99, sum(rate(sentinel_decision_latency_seconds_bucket[30s])) by (le))",
+                        "legendFormat": "p99"
+                    }
+                ]
+            },
+            {
+                "title": "Redis Operation Latency",
+                "description": "Redis round-trip time (p50, p99)",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 8
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "s",
+                        "custom": {
+                            "fillOpacity": 5,
+                            "lineWidth": 2
+                        }
+                    }
+                },
+                "targets": [
+                    {
+                        "expr": "histogram_quantile(0.50, sum(rate(sentinel_redis_operation_duration_seconds_bucket[30s])) by (le))",
+                        "legendFormat": "p50"
+                    },
+                    {
+                        "expr": "histogram_quantile(0.99, sum(rate(sentinel_redis_operation_duration_seconds_bucket[30s])) by (le))",
+                        "legendFormat": "p99"
+                    }
+                ]
+            },
+            {
+                "title": "L1 Cache Hit Rate",
+                "description": "Percentage of requests served from local cache (no Redis call)",
+                "type": "gauge",
+                "gridPos": {
+                    "h": 6,
+                    "w": 6,
+                    "x": 0,
+                    "y": 16
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "percentunit",
+                        "min": 0,
+                        "max": 1,
+                        "thresholds": {
+                            "steps": [
+                                {
+                                    "color": "red",
+                                    "value": 0
+                                },
+                                {
+                                    "color": "yellow",
+                                    "value": 0.3
+                                },
+                                {
+                                    "color": "green",
+                                    "value": 0.6
+                                }
+                            ]
+                        }
+                    }
+                },
+                "targets": [
+                    {
+                        "expr": "sum(rate(sentinel_cache_hits_total[1m])) / (sum(rate(sentinel_cache_hits_total[1m])) + sum(rate(sentinel_cache_misses_total[1m])))",
+                        "legendFormat": "hit rate"
+                    }
+                ]
+            },
+            {
+                "title": "Circuit Breaker State",
+                "description": "0=Closed (healthy), 1=Half-Open, 2=Open (fail-open)",
+                "type": "stat",
+                "gridPos": {
+                    "h": 6,
+                    "w": 6,
+                    "x": 6,
+                    "y": 16
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "fieldConfig": {
+                    "defaults": {
+                        "mappings": [
+                            {
+                                "type": "value",
+                                "options": {
+                                    "0": {
+                                        "text": "CLOSED ✅",
+                                        "color": "green"
+                                    }
+                                }
+                            },
+                            {
+                                "type": "value",
+                                "options": {
+                                    "1": {
+                                        "text": "HALF-OPEN ⚠️",
+                                        "color": "yellow"
+                                    }
+                                }
+                            },
+                            {
+                                "type": "value",
+                                "options": {
+                                    "2": {
+                                        "text": "OPEN 🔴",
+                                        "color": "red"
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                },
+                "targets": [
+                    {
+                        "expr": "sentinel_circuit_breaker_state",
+                        "legendFormat": "{{instance}}"
+                    }
+                ]
+            },
+            {
+                "title": "Decisions by Descriptor",
+                "description": "Which rate limit policies are being hit",
+                "type": "piechart",
+                "gridPos": {
+                    "h": 6,
+                    "w": 6,
+                    "x": 12,
+                    "y": 16
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "targets": [
+                    {
+                        "expr": "sum by (descriptor) (increase(sentinel_decisions_total[5m]))",
+                        "legendFormat": "{{descriptor}}"
+                    }
+                ]
+            },
+            {
+                "title": "Config Reloads",
+                "description": "Hot-reload events",
+                "type": "stat",
+                "gridPos": {
+                    "h": 6,
+                    "w": 6,
+                    "x": 18,
+                    "y": 16
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "fieldConfig": {
+                    "defaults": {
+                        "color": {
+                            "mode": "thresholds"
+                        },
+                        "thresholds": {
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": 0
+                                }
+                            ]
+                        }
+                    }
+                },
+                "targets": [
+                    {
+                        "expr": "sum(sentinel_config_reloads_total)",
+                        "legendFormat": "total reloads"
+                    }
+                ]
+            },
+            {
+                "title": "Redis Ops / sec by Node",
+                "description": "Redis operations per second per Sentinel node",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 22
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "fieldConfig": {
+                    "defaults": {
+                        "custom": {
+                            "fillOpacity": 15,
+                            "lineWidth": 2
+                        }
+                    }
+                },
+                "targets": [
+                    {
+                        "expr": "sum by (instance) (rate(sentinel_redis_operation_duration_seconds_count[30s]))",
+                        "legendFormat": "{{instance}}"
+                    }
+                ]
+            },
+            {
+                "title": "Denied by Reason",
+                "description": "Breakdown of denial reasons",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 22
+                },
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "${DS_PROMETHEUS}"
+                },
+                "fieldConfig": {
+                    "defaults": {
+                        "custom": {
+                            "fillOpacity": 20,
+                            "lineWidth": 2,
+                            "stacking": {
+                                "mode": "normal"
+                            }
+                        }
+                    }
+                },
+                "targets": [
+                    {
+                        "expr": "sum by (reason) (rate(sentinel_decisions_total{status=\"denied\"}[30s]))",
+                        "legendFormat": "{{reason}}"
+                    }
+                ]
+            }
+        ],
+        "refresh": "5s",
+        "schemaVersion": 39,
+        "tags": [
+            "sentinel",
+            "rate-limiter"
+        ],
+        "templating": {
+            "list": [
+                {
+                    "current": {
+                        "selected": false,
+                        "text": "Prometheus",
+                        "value": "Prometheus"
+                    },
+                    "hide": 0,
+                    "includeAll": false,
+                    "label": "Datasource",
+                    "name": "DS_PROMETHEUS",
+                    "query": "prometheus",
+                    "type": "datasource"
+                }
+            ]
+        },
+        "time": {
+            "from": "now-15m",
+            "to": "now"
+        },
+        "title": "Sentinel Rate Limiter",
+        "uid": "sentinel-dashboard",
+        "version": 1
+    }

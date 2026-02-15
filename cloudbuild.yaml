@@ -1,0 +1,5 @@
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [ 'build', '-t', 'us-central1-docker.pkg.dev/mitraaam/sentinel/sentinel:latest', '-f', 'deployments/docker/Dockerfile', '.' ]
+images:
+  - 'us-central1-docker.pkg.dev/mitraaam/sentinel/sentinel:latest'

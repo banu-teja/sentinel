@@ -31,7 +31,7 @@ spec:
         fsGroup: 65534
       containers:
         - name: sentinel
-          image: REGION-docker.pkg.dev/PROJECT_ID/sentinel/sentinel:latest
+          image: us-central1-docker.pkg.dev/mitraaam/sentinel/sentinel:latest
           ports:
             - name: grpc
               containerPort: 50051
